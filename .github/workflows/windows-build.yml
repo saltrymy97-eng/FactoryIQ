@@ -1,0 +1,58 @@
+name: FactoryIQ Windows Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "FactoryIQ/**"
+      - ".github/workflows/windows-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.10 x64
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+          architecture: "x64"
+
+      - name: Build FactoryIQ
+        shell: cmd
+        run: |
+          cd FactoryIQ
+          call build_factoryiq_exe.cmd
+
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          $exe = "FactoryIQ/backend/dist/FactoryIQ/FactoryIQ.exe"
+          if (!(Test-Path $exe)) { throw "FactoryIQ.exe was not produced at $exe" }
+          Get-Item $exe | Format-List FullName,Length
+
+      - name: Package Windows application
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "FactoryIQ/backend/dist/FactoryIQ/*" -DestinationPath "FactoryIQ-Windows-x64.zip" -Force
+
+      - name: Package full source
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "FactoryIQ/*" -DestinationPath "FactoryIQ-Full-Source.zip" -Force
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FactoryIQ-Windows-Release
+          path: |
+            FactoryIQ-Windows-x64.zip
+            FactoryIQ-Full-Source.zip
+          if-no-files-found: error
+          retention-days: 30
